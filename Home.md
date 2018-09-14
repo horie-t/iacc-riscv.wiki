@@ -159,3 +159,9 @@ kawa --script test.scm >test_scheme.s
 riscv64-unknown-elf-gcc test_scheme.s runtime.c -o scheme_entry_scheme_ver
 spike pk scheme_entry_scheme_ver
 ```
+
+## 02. Immediate Constants
+
+2ステップ目以降は別ページに記載します。
+
+第2ステップ: [[即値定数|immediate-constants]]について
