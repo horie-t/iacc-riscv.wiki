@@ -81,3 +81,42 @@ L_2:    # if形式の終了位置(ここから後は、別の処理になる)
 ```
 
 以上でif形式の完成です。
+
+### and条件式
+
+チュートリアルの方では、 and の実装方法についての説明が書いてあるので、実装する。
+
+まず、 emit-expr に andの条件を追加
+
+```
+(define (emit-expr expr)
+  (cond
+   ((immediate? expr) (emit-immediate expr))
+   ((if? expr)        (emit-if expr))
+   ((and? expr)       (emit-and expr))
+   ((primcall? expr)  (emit-primcall expr))
+   (else (error "imvalid expr: ~a" expr))))
+```
+
+あとは、and の引数の数に応じた処理を追加
+
+```scheme
+(define (and? expr)
+  (and (pair? expr) (eq? (car expr) 'and)))
+
+(define (emit-and expr)
+  (let ((pred-len (length (cdr expr))))
+    (cond
+     ((= pred-len 0)
+      (emit "	li a0, ~s" bool_t))	;引数なしなら常に真
+     ((= pred-len 1)
+      (emit-primcall (list 'not (cadr expr))) ; まず、(not test)の式に変換して評価する
+      (emit "	xori a0, a0, ~s" (ash 1 bool_bit))) ; a0は偽かどうかの値なので、ビット反転でnotを演算する
+     (else
+      ;; (and test test* ...) => (if test (and test* ...) #f)と変換して処理
+      (emit-if (list 'if (cadr expr)
+		         (cons 'and (cddr expr))
+		         #f))))))
+```
+
+or も同様に実装します。
