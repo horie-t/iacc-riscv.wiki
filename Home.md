@@ -169,3 +169,9 @@ spike pk scheme_entry_scheme_ver
 ## 03. 単項基本演算(Unary Primitives)
 
 第3ステップ: [[単項基本演算|unary-primitives]]について
+
+## 06. 条件式(Conditional Expressions)
+
+チュートリアルの方は、こちらが先になっているので、論文とは順番を入れ替えています。
+
+第6ステップ: [[条件式|conditional-expressions]]について
