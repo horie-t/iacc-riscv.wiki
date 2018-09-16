@@ -2,7 +2,7 @@
 
 前ステップで、スタックに中間結果を保存できるようになりました。
 
-スタックを利用すれば、let形式や、変数参照を行う事ができるようになります。let形式は以下のような形の構文です。
+スタックを利用すれば、let形式でローカル変数の定義や、ローカル変数の参照を行う事ができるようになります。let形式は以下のような形の構文です。
 
 ```scheme
 (let ((a (fx* 4 4))
@@ -11,6 +11,8 @@
 ```
 
 a、bには、それぞれ、(fx* 4 4)、(fx* 3 3)の結果の、16、9が代入され、(fx+ a b)は(fx+ 16 9)と置き換えられて、式の結果は25になります。
+
+## letの出力
 
 aや、bのような中間結果をスタックに保存しておいて、変数名とスタックのインデックスの関係を保持しておけば、後で参照する事ができます。このような関係を保持するものを環境(environment)とします。これをスタック インデックス(si)のと同様に、コンパイラに追加します。
 
@@ -71,12 +73,47 @@ envについては、以下の処理が可能です。
   (process-let (let-bindings expr) si env))
 ```
 
-ここで、 emit-stack-save 、 next-stack-index は前ステップにも存在していた処理を関数化したものです。
+ここで、 emit-stack-save 、 next-stack-index は前ステップにも存在していた処理を以下のように関数化したものです。一緒に、emit-stack-loadも定義しておきます。
 
 ```scheme
 (define (emit-stack-save si)
   (emit "	sw a0, ~s(sp)" si))
 
+(define (emit-stack-load si)
+  (emit "	lw a0, ~s(sp)" si))
+  
 (define (next-stack-index si)
   (- si wordsize))
+```
+
+次に、未実装の let? 、 let-bindings 、 let-body を実装します。
+
+```scheme
+(define (let? expr)
+  (and (pair? expr) (eq? (car expr) 'let)))
+
+(define (let-bindings expr)
+  (cadr expr))
+
+(define (let-body expr)
+  (caddr expr))
+```
+
+## 変数の参照
+
+一旦、前節の最初に戻って、 variable? 、 emit-variable-ref の実装に移ります。
+
+```scheme
+(define (variable? expr)
+  (symbol? expr))
+
+(define (emit-variable-ref si env expr)
+  (cond
+   ((lookup var env)
+    (let ((val (lookup var env)))
+      (cond
+       ((number? val)
+	(emit-stack-load val))
+       (else (error "emit-variable-ref. "
+		    (format #t "looked up unknown value ~s for var ~s" val var))))))))
 ```
