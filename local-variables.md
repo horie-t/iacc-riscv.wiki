@@ -99,6 +99,8 @@ envについては、以下の処理が可能です。
   (caddr expr))
 ```
 
+後は、envの引数が増えた関数を修正していきます。
+
 ## 変数の参照
 
 一旦、前節の最初に戻って、 variable? 、 emit-variable-ref の実装に移ります。
@@ -107,7 +109,7 @@ envについては、以下の処理が可能です。
 (define (variable? expr)
   (symbol? expr))
 
-(define (emit-variable-ref si env expr)
+(define (emit-variable-ref env var)
   (cond
    ((lookup var env)
     (let ((val (lookup var env)))
