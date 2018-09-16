@@ -179,3 +179,7 @@ spike pk scheme_entry_scheme_ver
 ## 04. 二項基本演算(Binary Primitives)
 
 第4ステップ: [[二項基本演算|binary-primitives]]について
+
+## 05. ローカル変数(Local Variables)
+
+第5ステップ: [[ローカル変数|local-variables]]について
