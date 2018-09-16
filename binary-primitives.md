@@ -90,6 +90,8 @@
 
 前項で、大掛かりなコード修正をしてしまいました。こうなると、今までに実装した部分がちゃんと動けるのか不安になってきていまいます。とはいえ、前ステップまでにやっていたテストをもう一度手作業でやる気にはなりません。
 
+### 1つのテストケースの自動テスト
+
 前ステップまでは、コードを修正する度に、
 
 1. make cleanで前回の出力を削除しておく
@@ -152,4 +154,23 @@
 
 ```scheme
 (test-one '(fx+ 4 2) "6\n")
+```
+
+### 複数テストケースの自動テスト
+
+1つのテスト・ケースの実行ができたら、テスト・ケースのリストを作成して、繰り返し呼び出すだけです。
+
+```scheme
+(define (test-all)
+  (for-each (lambda (test-case)
+	      (format #t "TestCase: ~a ..." (car test-case))
+	      (flush-output-port)
+	      (test-one (cadr test-case) (caddr test-case))
+	      (format #t " ok.\n"))
+	      ;; テストケースは、テスト名、テストする式、期待値のリスト
+	    '(("primitive posi num" 1 "1\n")
+	      ("primitive zero num" 0 "-1\n")
+	      ("fx+ " (fx+ 4 2) "6\n")
+	      ;;; 以下テストケースが続く
+	      )))
 ```
