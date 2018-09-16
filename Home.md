@@ -175,3 +175,7 @@ spike pk scheme_entry_scheme_ver
 チュートリアルの方は、こちらが先になっているので、論文とは順番を入れ替えています。
 
 第6ステップ: [[条件式|conditional-expressions]]について
+
+## 04. 二項基本演算(Binary Primitives)
+
+第4ステップ: [[二項基本演算|binary-primitives]]について
