@@ -1,5 +1,7 @@
 # 二項基本演算(Binary Primitives)
 
+## スタック・メモリの導入
+
 今までは、引数が一つの演算しかできませんでした。「+」や「*」のようなに2つの数値を使う演算はできませんでした。(Scheme等のLisp系言語の場合、(+ 1 3 5 7)のように+等は2つより多い引数を取る事もできるのですが、ここでは2つ限定にしています)
 
 ```scheme
@@ -25,7 +27,9 @@
   (emit "	add a0, a0, t0"))
 ```
 
-次に、stack indexの導入の影響で必要になった修正をしていきます。
+## 既存コードの修正
+
+次に、stack indexの導入の影響で必要になった修正をしていきます。(プログラム全域に影響のでる修正です)
 
 ```scheme
 (define (emit-expr si expr)
@@ -80,4 +84,72 @@
        (putprop 'prime-name '*emmiter*
 		(lambda (si arg* ...)
 		  body body* ...))))))
+```
+
+## 自動テストの導入
+
+前項で、大掛かりなコード修正をしてしまいました。こうなると、今までに実装した部分がちゃんと動けるのか不安になってきていまいます。とはいえ、前ステップまでにやっていたテストをもう一度手作業でやる気にはなりません。
+
+前ステップまでは、コードを修正する度に、
+
+1. make cleanで前回の出力を削除しておく
+2. `(emit-program '(fx+ 1 2))` の部分を修正
+3. make を実行。kawaで、アセンブリ言語のファイル(stst.s)を生成し、gccでコンパイルしてstst実行ファイルを生成している。
+4. make run を実行。spikeで、ststファイルを実行
+5. spikeの出力「3\n」を目視で確認
+
+していました。まずは最初に以下のような関数を作成します。
+
+1. '(fx+ 1 2)と"3\n"のように、テストする式と、期待する出力の2つの引数を受け取る
+2. '(fx+ 1 2)を使って、stst.sファイルを生成する
+3. stst.sとruntime.cを元に、stst を生成する
+4. spikeで、ststを実行し、出力結果をstst.outに保存
+5. stst.outのファイルの内容と"3\n"とが同じかを比較する
+
+まずは、2.の部分を処理する関数を作成します。
+
+```scheme
+(define (compile-program expr)
+  (with-output-to-file (path "./stst.s")
+    (lambda ()
+	(emit-program expr))))
+```
+
+次に、3.、 4.の部分を作成します。
+
+```scheme
+(define (build)
+  (unless (zero? (process-exit-wait (run-process "make stst --quiet")))
+	  (error "Could not build target.")))
+
+(define (execute)
+  (unless (zero? (process-exit-wait (run-process out-to: (path "./stst.out")
+						 "spike pk ./stst > ./stst.out")))
+	  (error "Produced program exited abnormally.")))
+```
+
+5.の部分を作成します。
+
+```scheme
+(define (validate expected-output)
+  (let ((executed-output (path-data (path "stst.out"))))
+    (unless (string=? expected-output executed-output)
+	    (error "Output mismatch for expected ~s, got ~s." 
+		   expected-output executed-output))))
+```
+
+最後に、1.から5.の処理を呼びだす関数を作成します。
+
+```scheme
+(define (test-one expr expected-output)
+  (compile-program expr)
+  (build)
+  (execute)
+  (validate expected-output))
+```
+
+以下のように呼び出せば、テストを1つ実行できます。
+
+```scheme
+(test-one '(fx+ 4 2) "6\n")
 ```
