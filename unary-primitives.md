@@ -1,6 +1,6 @@
 # 単項基本演算(Unary Primitives)
 
-論文の方だけだと、難しすぎる。Tutorialの方を見ながらやっと理解できる程度。
+論文の方だけだと難しすぎる… Tutorialの方を見ながらやっと理解できる程度。
 
 ## 単項演算
 
@@ -28,7 +28,7 @@ Schemeでは、このような演算を以下のように書きます。eがfxad
   (emit "	ret"))
 ```
 
-emit-exprは、以下のようになります。単純に関数化しただけですね。
+emit-exprは、以下のようになります。単純に手続き化しただけですね。
 
 ```scheme
 (define (emit-expr expr)
@@ -53,7 +53,7 @@ emit-exprは、以下のようになります。単純に関数化しただけ�
 
 ## 基本手続きかどうかの判定
 
-次に、抜けている関数の primcall? と、 emit-primcall を作成していきます。まずは、 primecall? について
+次に、抜けている手続きの primcall? と、 emit-primcall を作成していきます。まずは、 primecall? について
 
 ```scheme
 ;;; 単項演算呼び出し(単項演算処理)かどうかを返します。
@@ -62,7 +62,7 @@ emit-exprは、以下のようになります。単純に関数化しただけ�
   (and (pair? expr) (primitive? (car expr))))
 ```
 
-primitive? については、*prop* と言うグローバルのハッシュテーブルを利用します。 *prop* は、ハッシュテーブルをvalueに持つ、ハッシュテーブルです。第一段階のkeyは、 primitive のシンボル fxadd1 等で、そのvalueのハッシュテーブルは、 primitiveであるかどうか、引数の数、emmit処理の内容の3つです。この *prop* から値を取得するために、以下の関数を定義します。
+primitive? については、*prop* と言うグローバルのハッシュテーブルを利用します。 *prop* は、ハッシュテーブルをvalueに持つ、ハッシュテーブルです。第一段階のkeyは、 primitive のシンボル fxadd1 等で、そのvalueのハッシュテーブルは、 primitiveであるかどうか、引数の数、emmit処理の内容の3つです。この *prop* から値を取得するために、以下の手続きを定義します。
 
 ```scheme
 (import (rnrs hashtables))
