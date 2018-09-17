@@ -1,6 +1,6 @@
 # 「An Incremental Approach to Compiler Construction for RISC-V」のwikiページへようこそ!
 
-## 00. 前準備
+## 3.0. 前準備
 
 [README](https://github.com/horie-t/iacc-riscv/blob/master/README.md)の通りの作業をして、Hello, world!プログラムが動いて、Scheme処理系を開始、終了できれば、開発環境の準備は完了。
 
@@ -8,11 +8,11 @@ RISC-Vをターゲット・アーキテクチャにするので、命令セッ�
 
 20章の「RISC-V アセンブラ・プログラマーのためのハンドブック」は何気に役に立つ。
 
-英語が苦手な人は推敲が終わってないようですが、[和訳](https://github.com/shibatchii/RISC-V)を読むのも手かも。
+英語が苦手な人にとっては、(推敲が終わってないようですが)[和訳](https://github.com/shibatchii/RISC-V)を読むのも手かも。
 
 Schemeについては、本もたくさんあるし、解説サイトもあるので、好きなものを読むの良いでしょう。ただし、一度は『[計算機プログラムの構造と解釈](https://github.com/hiroshi-manabe/sicp-pdf)』は、読んでおいた方がいいです。30年前から、何が変わって、何が変わらずに残っている課題なのかが、把握できるでしょう。
 
-## 01. Integers
+## 3.1. Integers
 
 test.c ファイルを、以下の内容で作成します。
 
@@ -160,26 +160,30 @@ riscv64-unknown-elf-gcc test_scheme.s runtime.c -o scheme_entry_scheme_ver
 spike pk scheme_entry_scheme_ver
 ```
 
-## 02. 即値定数(Immediate Constants)
+## 3.2. 即値定数(Immediate Constants)
 
 2ステップ目以降は別ページに記載します。
 
 第2ステップ: [[即値定数|immediate-constants]]について
 
-## 03. 単項基本演算(Unary Primitives)
+## 3.3. 単項基本演算(Unary Primitives)
 
 第3ステップ: [[単項基本演算|unary-primitives]]について
 
-## 06. 条件式(Conditional Expressions)
+## 3.6. 条件式(Conditional Expressions)
 
 チュートリアルの方は、こちらが先になっているので、論文とは順番を入れ替えています。
 
 第6ステップ: [[条件式|conditional-expressions]]について
 
-## 04. 二項基本演算(Binary Primitives)
+## 3.4. 二項基本演算(Binary Primitives)
 
 第4ステップ: [[二項基本演算|binary-primitives]]について
 
-## 05. ローカル変数(Local Variables)
+## 3.5. ローカル変数(Local Variables)
 
 第5ステップ: [[ローカル変数|local-variables]]について
+
+## 3.8. 手続き呼び出し(Procedure Calls)
+
+第8ステップ: [[手続き呼び出し|procedure-calls]]について
