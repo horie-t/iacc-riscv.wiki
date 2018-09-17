@@ -186,4 +186,12 @@ spike pk scheme_entry_scheme_ver
 
 ## 3.8. 手続き呼び出し(Procedure Calls)
 
+チュートリアルの方は、こちらが先になっているので、論文とは順番を入れ替えています。
+
 第8ステップ: [[手続き呼び出し|procedure-calls]]について
+
+## 3.10 末尾呼び出しの最適化(Proper Tail Calls)
+
+ここも、論文とは順番を入れ替えています。
+
+第10ステップ: [[末尾呼び出しの最適化|Proper Tail Calls]]について
