@@ -55,7 +55,7 @@ envについては、以下の処理が可能です。
    (else #f)))
 ```
 
-このenv関連の関数をつかって、letを処理していきます。まずは、 emit-let は以下のようになります。
+このenv関連の手続きをつかって、letを処理していきます。まずは、 emit-let は以下のようになります。
 
 ```scheme
 (define (emit-let si env expr)
@@ -73,7 +73,7 @@ envについては、以下の処理が可能です。
   (process-let (let-bindings expr) si env))
 ```
 
-ここで、 emit-stack-save 、 next-stack-index は前ステップにも存在していた処理を以下のように関数化したものです。一緒に、emit-stack-loadも定義しておきます。
+ここで、 emit-stack-save 、 next-stack-index は前ステップにも存在していた処理を以下のように手続き化したものです。一緒に、emit-stack-loadも定義しておきます。
 
 ```scheme
 (define (emit-stack-save si)
@@ -99,7 +99,7 @@ envについては、以下の処理が可能です。
   (caddr expr))
 ```
 
-後は、envの引数が増えた関数を修正していきます。
+後は、envの引数が増えた手続きを修正していきます。
 
 ## 変数の参照
 
