@@ -63,6 +63,7 @@
     (emit-jmp (lookup (car expr) env)))))
 
 (define (emit-jmp label)
+  (emit "	addi sp, sp, ~s" wordsize)
   (emit "	j ~a" label))
 ```
 
@@ -108,7 +109,7 @@ emit-epxr を修正します。手続きの引数の数が多くなってきた�
     (emit "	addi a0, a0, ~s" (- bool_f))
     (emit "	beqz a0, ~a" alt-label)
     (emit-any-expr si env tail (if-conseq expr))
-    (if (not tail) (emit-jmp end-label))
+    (if (not tail) (emit "	j ~a" label))
     (emit "~a:" alt-label)
     (emit-any-expr si env tail (if-altern expr))
     (emit "~a:" end-label)))
