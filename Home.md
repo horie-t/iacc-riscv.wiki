@@ -195,3 +195,9 @@ spike pk scheme_entry_scheme_ver
 ここも、論文とは順番を入れ替えています。
 
 第10ステップ: [[末尾呼び出しの最適化|Proper Tail Calls]]について
+
+## 3.7 ヒープ割り当て(Heap Allocation)
+
+前に、戻っています。
+
+第7ステップ: [[ヒープ割り当て|heap-allocation]]について
