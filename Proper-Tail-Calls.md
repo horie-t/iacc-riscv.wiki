@@ -50,7 +50,11 @@
       (emit-arguments (- si wordsize) (cdr args))))
   ;;; 末尾呼び出しの場合は、引数を自分の関数のスタックに移動する
   ;; delta 移動量
-  (define (move-arguments si delta args))
+  (define (move-arguments si delta args)
+    (unless (or (= delta 0) (empty? args))
+      (emit-stack-load si)
+      (emit-stack-save (+ si delta))
+      (move-arguments (- si wordsize) delta (rest args))))
   (cond
    ((not tail)
     (emit-arguments (- si (* 2 wordsize)) (cdr expr))
