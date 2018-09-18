@@ -93,6 +93,9 @@ emit-epxr を修正します。手続きの引数の数が多くなってきた�
    ((primcall? expr)  (emit-primcall si env expr) (emit-ret-if tail))
    ((app? expr env)   (emit-app si env tail expr))
    (else (error "imvalid expr: " expr))))
+
+(define (emit-ret-if tail)
+  (if tail (emit "  ret")))
 ```
 
 あとは、この修正が影響する部分を修正するだけです。例として、emit-ifの修正を記載しておきます。
