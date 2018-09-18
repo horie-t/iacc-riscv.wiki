@@ -51,10 +51,10 @@
   ;;; 末尾呼び出しの場合は、引数を自分の関数のスタックに移動する
   ;; delta 移動量
   (define (move-arguments si delta args)
-    (unless (or (= delta 0) (empty? args))
+    (unless (or (= delta 0) (null? args))
       (emit-stack-load si)
       (emit-stack-save (+ si delta))
-      (move-arguments (- si wordsize) delta (rest args))))
+      (move-arguments (- si wordsize) delta (cdr args))))
   (cond
    ((not tail)
     (emit-arguments (- si (* 2 wordsize)) (cdr expr))
@@ -70,8 +70,6 @@
   (emit "	addi sp, sp, ~s" wordsize)
   (emit "	j ~a" label))
 ```
-
-
 emit-epxr を修正します。手続きの引数の数が多くなってきたので、末尾かどうかの違いが分かるラッパー手続きを作成します。末尾では、call命令ではなくj命令でジャンプします。また、戻りアドレスは、呼び出し先で呼び出し元の戻りアドレスと同じ値が上書きされます。
 
 ```scheme
@@ -100,7 +98,10 @@ emit-epxr を修正します。手続きの引数の数が多くなってきた�
    (else (error "imvalid expr: " expr))))
 
 (define (emit-ret-if tail)
-  (if tail (emit "  ret")))
+  (when tail
+	(emit "	lw ra, 0(sp)")
+	(emit "	addi sp, sp, ~s" wordsize)
+	(emit "	ret")))
 ```
 
 あとは、この修正が影響する部分を修正するだけです。例として、emit-ifの修正を記載しておきます。
@@ -113,7 +114,7 @@ emit-epxr を修正します。手続きの引数の数が多くなってきた�
     (emit "	addi a0, a0, ~s" (- bool_f))
     (emit "	beqz a0, ~a" alt-label)
     (emit-any-expr si env tail (if-conseq expr))
-    (if (not tail) (emit "	j ~a" label))
+    (if (not tail) (emit "	j ~a" end-label))
     (emit "~a:" alt-label)
     (emit-any-expr si env tail (if-altern expr))
     (emit "~a:" end-label)))
