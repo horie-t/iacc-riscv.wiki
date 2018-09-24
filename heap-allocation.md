@@ -53,6 +53,7 @@ TODO:
   (emit-stack-to-heap (next-stack-index si) (- paircdr pairtag)))
 
 (define pairtag #b001)			; ペアのタグ
+(define pairsize 8)			; ペアのメモリサイズ(バイト)
 (define paircar 0)			; ペア中のcar部分のオフセット
 (define paircdr 4)			; ペア中のcdr部分のオフセット
 
@@ -101,21 +102,72 @@ pair?、car、cdrは以下のようになります。
 
 ### ヒープ領域の確保
 
-Scheme側で、ヒープ領域を使う準備はできましたが、肝心のヒープ領域が用意されていません。ヒープ領域は、C言語側で用意してScheme側に渡すようにします。
+Scheme側で、ヒープ領域を使う準備はできましたが、肝心のヒープ領域が用意されていません。ヒープ領域は、リンカスクリプトで用意してScheme側に渡すようにします。
 
-まず、runtime.c を修正して、ヒープ領域を確保して、Schemeを呼び出す時にヒープ領域のポインタを渡すようにします。
+以下の実行例のように、gccを `-Wl,--verbose` オプションを付けて実行して、デフォルトのリンカスクリプトを出力します。リンカスクリプトは、`=======` で囲まれた部分です。
+
+```
+$ riscv64-unknown-elf-gcc -Wl,--verbose
+GNU ld (GNU Binutils) 2.29
+  サポートされているエミュレーション:
+   elf64lriscv
+   elf32lriscv
+内部リンカスクリプトを使用しています:
+==================================================
+/* Script for -z combreloc: combine and sort reloc sections */
+/* Copyright (C) 2014-2017 Free Software Foundation, Inc.
+   Copying and distribution of this script, with or without modification,
+   are permitted in any medium without royalty provided the copyright
+   notice and this notice are preserved.  */
+OUTPUT_FORMAT("elf64-littleriscv", "elf64-littleriscv",
+	      "elf64-littleriscv")
+OUTPUT_ARCH(riscv)
+ENTRY(_start)
+SEARCH_DIR("/usr/local/share/riscv/riscv64-unknown-elf/lib");
+SECTIONS
+{
+  /* Read-only sections, merged into text segment: */
+  PROVIDE (__executable_start = SEGMENT_START("text-segment", 0x10000)); . = SEGMENT_START("text-segment", 0x10000) + SIZEOF_HEADERS;
+  .interp         : { *(.interp) }
+
+(中略)
+
+  /DISCARD/ : { *(.note.GNU-stack) *(.gnu_debuglink) *(.gnu.lto_*) }
+}
+
+
+==================================================
+/usr/local/share/riscv/lib/gcc/riscv64-unknown-elf/7.2.0/../../../../riscv64-unknown-elf/lib/crt0.o を開くのに成功しました
+
+(後略)
+```
+
+このデフォルトのリンカスクリプトの最後に、以下の部分を追加した link.ld ファイルを作成します。これで16KB(0x4000バイト)のヒープ領域が確保されます。
+
+```
+  /DISCARD/ : { *(.note.GNU-stack) *(.gnu_debuglink) *(.gnu.lto_*) }
+
+  . = ALIGN(8);
+
+  .heap : {
+  	PROVIDE(heap = .);
+  	. = . + 0x4000;
+  } 
+}
+```
+
+このようにリンカスクリプトを設定すると、heapと言う名前で、C言語側からアクセスできます。
+次に、runtime.c を修正して、Schemeを呼び出す時にヒープ領域のポインタを渡すようにします。
 
 ```c
 int scheme_entry(void *heap);
 
 int main(int argc, char *argv)
 {
-  void *heap = malloc(16 * 1024); /* ヒープ領域(16KB) */
+  extern void *heap;
   
   print_ptr(scheme_entry(heap));
-
-  free(heap)
-  
+    
   return 0;
 }
 ```
