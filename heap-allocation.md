@@ -191,3 +191,50 @@ int main(int argc, char *argv)
    (else
     (emit-scheme-entry program ()))))
 ```
+
+## begin 形式の実装
+
+ペアや、ベクトルに対する操作に、set-car!、set-cdr!、vector-set! 等があります。このような操作を行った後は操作を行ったペアやベクトルを返すようにしたい場合がほとんどです。
+
+```scheme
+(vector-set! some-vec 0 1)
+(vector-set! some-vec 1 3)
+(vector-set! some-vec 2 5)
+(vector-set! some-vec 3 7)
+some-vec   ; some-vecを戻り値にしたい
+```
+
+このように、一連の操作をして最後に値を返すには　begin 形式を使います。
+
+```scheme
+(begin (vector-set! some-vec 0 1)
+       (vector-set! some-vec 1 3)
+       (vector-set! some-vec 2 5)
+       (vector-set! some-vec 3 7)
+       some-vec)   ; some-vecを戻り値にしたい
+```
+
+let 形式でも、以下のように書けると便利です。
+
+```scheme
+(let ((vec (make-vector 4)))
+   (vector-set! vec 0 1)
+   (vector-set! vec 1 3)
+   (vector-set! vec 2 5)
+   (vector-set! vec 3 7)
+   vec)
+```
+
+これは実質的には以下の形式と同じです。
+
+```scheme
+(let ((vec (make-vector 4)))
+   (begin (vector-set! vec 0 1)
+          (vector-set! vec 1 3)
+          (vector-set! vec 2 5)
+          (vector-set! vec 3 7)
+          vec))
+```
+
+では、begin を実装していきます。
+
