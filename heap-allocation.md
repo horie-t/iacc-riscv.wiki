@@ -238,3 +238,47 @@ let 形式でも、以下のように書けると便利です。
 
 では、begin を実装していきます。
 
+まず、最初にbegin 等の式の書式の判定の共通手続き `tagged-form` を作成しています。これに合わせて、let?やand?の判定もリファクタリングします。
+
+```scheme
+;;; 式の書式判定ユーティリティ
+;; (tag ....) の形式かどうかを判定します。
+(define (tagged-form? tag expr)
+  (and (list? expr) (not (null? expr)) (eq? (car expr) tag)))
+
+;;; begin形式かどうかを返します。
+(define (begin? expr)
+  (tagged-form? 'begin expr))
+
+(define (emit-begin si env tail expr)
+  (emit-seq si env tail (cdr expr)))
+
+;; 連続した式を出力します
+;; seq 連続した式。例: ((set-car! some-pair 7) (set-cdr! come-pair 5) some-pair) 
+(define (emit-seq si env tail seq)
+  (cond
+   ((null? seq) (error "empty seq"))
+   ((null? (cdr seq))                  ; 連続式の末尾の場合
+    (emit-any-expr si env tail (car seq)))
+   (else                               ; 連続式の途中の場合
+    (emit-expr si env (car seq))
+    (emit-seq si env tail (cdr seq)))))
+```
+
+後は、 `emit-any-expr` に処理を追加するだけです。
+
+```scheme
+(define (emit-any-expr si env tail expr)
+  (cond
+   ((immediate? expr) (emit-immediate expr) (emit-ret-if tail)) ; 即値の場合は、si、envを必要としない。
+   ((variable? expr)  (emit-variable-ref env expr) (emit-ret-if tail))
+   ((if? expr)        (emit-if si env tail expr))
+   ((and? expr)       (emit-and si env expr) (emit-ret-if tail))
+   ((or? expr)        (emit-or si env expr) (emit-ret-if tail))
+   ((let? expr)       (emit-let si env tail expr))
+   ((let*? expr)      (emit-let* si env tail expr))
+   ((begin? expr)    (emit-begin si env tail expr))
+   ((primcall? expr)  (emit-primcall si env expr) (emit-ret-if tail))
+   ((app? expr env)   (emit-app si env tail expr))
+   (else (error "imvalid expr: " expr))))
+```
