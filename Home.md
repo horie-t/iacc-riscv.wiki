@@ -198,6 +198,6 @@ spike pk scheme_entry_scheme_ver
 
 ## 3.7 ヒープ割り当て(Heap Allocation)
 
-前に、戻っています。
+前に、戻っています。メモリの割り当ての話だけかと思ったら、かなり盛り沢山の内容です。
 
 第7ステップ: [[ヒープ割り当て|heap-allocation]]について
