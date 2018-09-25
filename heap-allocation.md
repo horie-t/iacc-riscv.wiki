@@ -225,7 +225,7 @@ let 形式でも、以下のように書けると便利です。
    vec)
 ```
 
-これは実質的には以下の形式と同じです。
+これは実質的には以下の形式と同じですので、コンパイル時に以下の形式に書き換えてしまいます。
 
 ```scheme
 (let ((vec (make-vector 4)))
@@ -263,6 +263,15 @@ let 形式でも、以下のように書けると便利です。
    (else                               ; 連続式の途中の場合
     (emit-expr si env (car seq))
     (emit-seq si env tail (cdr seq)))))
+```
+
+let-body を返す段階で、以下のように begin 形式に変換します。
+
+```scheme
+(define (let-body expr)
+  (if (null? (cdddr expr))
+      (caddr expr)
+      (make-begin (cddr expr))))
 ```
 
 後は、 `emit-any-expr` に処理を追加するだけです。
