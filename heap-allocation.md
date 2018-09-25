@@ -291,3 +291,19 @@ let-body を返す段階で、以下のように begin 形式に変換します�
    ((app? expr env)   (emit-app si env tail expr))
    (else (error "imvalid expr: " expr))))
 ```
+
+## set-car!、 set-cdr!の実装
+
+以下のように実装するだけです。
+
+```scheme
+;;; set-car!
+(define-primitive (set-car! si env arg1 arg2)
+  (emit-binop si env arg2 arg1)
+  (emit-stack-to-heap si (- paircar pairtag)))
+
+;;; set-cdr!
+(define-primitive (set-cdr! si env arg1 arg2)
+  (emit-binop si env arg2 arg1)
+  (emit-stack-to-heap si (- paircdr pairtag)))
+```
