@@ -310,3 +310,8 @@ let-body を返す段階で、以下のように begin 形式に変換します�
   (emit-binop si env arg2 arg1)
   (emit-stack-to-heap si (- paircdr pairtag)))
 ```
+
+## その他のオブジェクト
+
+ペアの他の、ベクトルや文字列も同様に実装します。 オブジェクト同士を比較するeq?も実装しておきます。
+
