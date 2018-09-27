@@ -82,20 +82,20 @@
 code特殊形式では、以下のようにスタックに加えて、ヒープ領域とa1レジスタを使います。
 												
 ```												
-     +-----------------------+                 |                 |
-     |                       |                 |                 |
-     | 空き                   |                 +-----------------+
-     |                       |                 | 手続きのアドレス    |   <-- a1レジスタのポイント先
-     +-----------------------+                 +-----------------+
-     | 引数2                  |                 | 自由変数          |
-     +-----------------------+                 +-----------------+
-     | 引数1                  |                 |                 |
-     +-----------------------+                 |                 |
-     | 空き(戻りアドレス用)     |                 |                 |
-     +-----------------------+                 |                 |
-     |                       |                 |                 |
-                                                                
-              スタック                                  ヒープ
+     +-------------------+       |                 |
+     |                   |       |                 |
+     | 空き               |       +-----------------+
+     |                   |       | 手続きのアドレス    |   <-- a1レジスタのポイント先
+     +-------------------+       +-----------------+
+     | 引数2              |       | 自由変数          |
+     +-------------------+       +-----------------+
+     | 引数1              |       |                 |
+     +-------------------+       |                 |
+     | 空き(戻りアドレス用) |       |                 |
+     +-------------------+       |                 |
+     |                   |       |                 |
+                                                      
+              スタック                     ヒープ
 
 ```
 
@@ -105,7 +105,8 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 
 1. lambda形式からcode形式に変換して
 2. closure手続きでヒープにクロージャ・オブジェクトを作成し
-3. 手続き呼び出し時には、2で作成したクロージャ・オブジェクトのアドレスをa1レジスタを設定する
+3. 手続き呼び出し時には、2.で作成したクロージャ・オブジェクトのアドレスをa1レジスタを設定する
+4. 手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
 
 ようにすればよい事が分りました。1.の変換処理の実装は大変なので、ひとまず2.から始めて、3.へと進み、最後に1.を実装するようにします。
 
@@ -135,6 +136,64 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 
 ここでは、前項の
 
-3. 手続き呼び出し時には、引数の他に自由変数アクセス用のポインタをスタックに積む
+
+3. 手続き呼び出し時には、2.で作成したクロージャ・オブジェクトのアドレスをa1レジスタを設定する
 
 処理を実装します。
+
+```scheme
+(define (emit-app si env tail expr)
+  ;;; 呼び出し先の引数をスタックに積む
+  (define (emit-arguments si args)
+    (unless (null? args)
+      (emit-expr si env (car args))
+      (emit-stack-save si)
+      (emit-arguments (- si wordsize) (cdr args))))
+  ;;; 末尾呼び出しの場合は、引数を自分の関数のスタックに移動する
+  ;; delta 移動量
+  (define (move-arguments si delta args)
+    (unless (or (= delta 0) (null? args))
+      (emit-stack-load si)
+      (emit-stack-save (+ si delta))
+      (move-arguments (- si wordsize) delta (cdr args))))
+  (let ((target-proc (proc (car expr) env)))
+    (cond
+     ((not tail)
+      (emit-arguments (- si (* 2 wordsize)) (cdr expr))
+      (when (not target-proc)		; クロージャの手続き呼び出しの場合
+	    (emit-expr si env (car expr))
+	    (emit "	sw a1, ~s(sp)" si)
+	    (emit "	mv a1, a0")
+	    (emit-heap-load (- closuretag)))
+      (emit-adjust-base si)
+      (cond
+       ((not target-proc)
+	(emit-call))
+       (else
+	(emit-call target-proc)))
+      (emit-adjust-base (- si))
+      (when (not target-proc)
+	    (emit "	lw a1, ~s(sp)" si)))
+     (else				; tail
+      (emit-arguments si (cdr expr))
+      (when (not target-proc)
+	    (emit-expr si env (car expr))
+	    (emit "	mv a1, a0"))
+      (move-arguments si (- si) (cdr expr))
+      (when (not target-proc)
+	    (emit "	mv a0, a1")
+	    (emit-heap-load (- closuretag)))
+      (cond
+       ((not target-proc)
+	(emit-jmp-tail))
+       (else
+	(emit-jmp-tail target-proc)))))))
+```
+
+## 手続き側の自由変数の取り扱い
+
+ここでは、
+
+4. 手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
+
+の部分を実装します。
