@@ -111,5 +111,32 @@ code特殊形式では、以下のようにスタックの使い方を変更し�
 
 ようにすればよい事が分りました。1.の変換処理の実装は大変なので、ひとまず2.から始めて、3.へと進み、最後に1.を実装するようにします。
 
+```scheme
+(define (closure? expr)
+  (tagged-form? 'closure expr))
 
+(define (emit-closure si env expr)
+  (let ((label (cadr expr))
+	(free-vars (cddr expr)))
+    (emit-heap-alloc (* (+ (length free-vars) 1) wordsize))
+    (emit "	la t0, ~s" label)
+    (emit "	sw t0, 0(a0)")
+    (unless (null? free-vars)
+	    (emit "	mv t0, a0")	; しばらくは、t0がクロージャ・オブジェクトの開始アドレスを指す
+	    (let loop ((free-vars free-vars)
+		       (count 1))
+	      (unless (null? free-vars)	; 自由変数があれば、評価してヒープに保存
+		      (emit-variable-ref si env (car free-vars))
+		      (emit "	sw a0, ~s(t0)") (* count wordsize)
+		      (loop (cdr free-vars) (+ count 1))))
+	    (emit "	mv a0, t0"))	; クロージャ・オブジェクトの開始アドレスを戻す
+    (emit "	ori a0, a0, ~s" closuretag)))
+```
 
+## 手続き呼び出し処理の変更
+
+ここでは、前項の
+
+3. 手続き呼び出し時には、引数の他に自由変数アクセス用のポインタをスタックに積む
+
+処理を実装します。
