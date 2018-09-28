@@ -103,10 +103,10 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 
 前項で、クロージャをサポートするには
 
-1. lambda形式からcode形式に変換して
+1. 手続きをlambda形式からcode形式に変更して
 2. closure手続きでヒープにクロージャ・オブジェクトを作成し
 3. 手続き呼び出し時には、2.で作成したクロージャ・オブジェクトのアドレスをa1レジスタを設定する
-4. 手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
+4. code形式になった手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
 
 ようにすればよい事が分りました。1.の変換処理の実装は大変なので、ひとまず2.から始めて、3.へと進み、最後に1.を実装するようにします。
 
@@ -198,11 +198,82 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 	(emit-jmp-tail target-proc)))))))
 ```
 
-## 手続き側の自由変数の取り扱い
+## code形式の手続き
 
 ここでは、
 
-4. 手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
+4. code形式になった手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
 
 の部分を実装します。
+
+まず、emit-lambdaが 以下のemit-codeに変更になります。
+
+```scheme
+;;;; code特殊形式
+(define (emit-code env)
+  (lambda (expr label)
+    (emit-function-header label)
+    (emit "	addi sp, sp, ~s" (- wordsize))
+    (emit "	sw ra, 0(sp)")
+    (let ((formals (cadr expr))
+	  (free-vars (caddr expr))
+	  (body (cadddr expr)))
+      (extend-env-with (- wordsize) env formals
+		       (lambda (si env)
+			 (close-env-with wordsize env free-vars
+					 (lambda (env)
+					   (emit-tail-expr si env body))))))))
+
+;;; 手続き呼び出しの引数で環境を拡張して、kを実行します。
+;; lvars 引数のリスト
+;; k 拡張された環境で実行したい手続き? thunk?
+(define (extend-env-with si env lvars k)
+  (if (null? lvars)
+      (k si env)
+      (extend-env-with (next-stack-index si)
+		       (extend-env (car lvars) si env)
+		       (cdr lvars)
+		       k)))
+
+;;; 自由変数で環境を拡張して、kを実行します。 (closure対応に必要)
+;; offset クロージャ・オブジェクトの開始アドレスからのオフセット
+;; lvars 自由変数のリスト
+(define (close-env-with offset env lvars k)
+  (if (null? lvars)
+      (k env)
+      (close-env-with (+ offset wordsize)
+		      (extend-env (car lvars) (free-var offset) env)
+		      (cdr lvars)
+		      k)))
+```
+
+手続き内での引数や、自由変数の参照方法を修正します。
+
+```scheme
+;;; 自由変数を作成します。
+;; offset クロージャ・オブジェクト内でのオフセット
+(define (free-var offset)
+  (list 'free (- offset closuretag)))
+
+;;; 変数が自由変数かどうかを判定します。
+;; var 判定対象変数
+(define (free-var? var)
+  (tagged-form? 'free var))
+
+;;;
+(define (emit-variable-ref env var)
+  (cond
+   ((lookup var env)
+    (let ((v (lookup var env)))
+      (cond
+       ((free-var? v)
+	(emit "	lw a0, ~s(a1)" (cadr v)))
+       ((number? v)
+	(emit-stack-load v))
+       ((symbol? v)
+	(emit-closure si env (make-closure v '())))
+       (else (error "emit-variable-ref. "
+		    (format #t "looked up unknown value ~s for var ~s" v var))))))
+   (else (error "emit-variable-ref. " (format "undefined variable ~s" var)))))
+```
 
