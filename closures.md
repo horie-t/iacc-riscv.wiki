@@ -329,7 +329,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
     (let* ((body (if (letrec? expr)
 		     (transform-letrec expr)
 		     (transform expr))))
-      (list top-env (list 'labels labels body)))))
+      (list (list 'labels labels body) top-env))))
 
 ;;; let系形式のどれかか、どうかを返します。
 (define (any-let? expr)
@@ -372,3 +372,33 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
       (primitive? symbol))
 ```
 
+## code特殊形式を使用する
+
+最後に、 closure-convertion を呼び出すように修正します。
+
+```scheme
+(define (emit-program program)
+  (emit-function-header "scheme_entry")
+  (emit "	addi sp, sp, ~s" (- (* wordsize 3)))
+  (emit "	sw ra, 0(sp)")
+  (emit "	sw s0, ~s(sp)" wordsize)
+  (emit "	sw a1, ~s(sp)" (* wordsize 2))
+  (emit "	mv s0, a0")		; heapの空きアドレスは、s0レジスタに保存する。
+  (emit "	call L_scheme_entry")
+  (emit "	lw ra, 0(sp)")
+  (emit "	lw s0, ~s(sp)" wordsize)
+  (emit "	lw a1, ~s(sp)" (* wordsize 2))
+  (emit "	addi sp, sp, ~s" (* wordsize 3))
+  (emit "	ret")
+  (emit-top (closure-convertion program)))
+
+(define (emit-top top)
+  (emit-labels (car top) (cadr top)))
+
+(define (emit-labels labels-expr env)
+  (let* ((bindings (cadr labels-expr))
+	 (labels (map car bindings))
+	 (codes (map cadr bindings)))
+    (for-each (emit-code env) codes labels)
+    (emit-scheme-entry (caddr labels-expr) env)))
+```
