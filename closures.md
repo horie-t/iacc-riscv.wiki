@@ -103,7 +103,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 
 前項で、クロージャをサポートするには
 
-1. 手続きをlambda形式からcode形式に変更して
+1. 手続きをlambda形式からcode形式に変換して
 2. closure手続きでヒープにクロージャ・オブジェクトを作成し
 3. 手続き呼び出し時には、2.で作成したクロージャ・オブジェクトのアドレスをa1レジスタを設定する
 4. code形式になった手続き側では、引数をスタックから、自由変数をクロージャ・オブジェクトから参照して処理を行う
@@ -275,5 +275,100 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
        (else (error "emit-variable-ref. "
 		    (format #t "looked up unknown value ~s for var ~s" v var))))))
    (else (error "emit-variable-ref. " (format "undefined variable ~s" var)))))
+```
+
+## lambda形式からcode形式への変換
+
+ここでは、
+
+1. 手続きをlambda形式からcode形式に変換して
+
+の処理を実装します。
+
+```scheme
+;;; code特殊形式を使った式に変換して、クロージャに対応します
+;;; top-envと、labels特殊形式のリストを、返します。
+(define (closure-convertion expr)
+  (let ((labels '())
+	(top-env '())
+	(top-procs '()))
+    (define (transform-letrec letrec-expr)
+      (let ((top-bindings		; letの変数名とラベルを結び付ける
+	     (map (lambda (binging)
+		    (list (car bindings) (unique-label)))
+		  (cadr letrec-expr))))
+	(set! top-env (make-initial-env top-bindings))
+	(set! top-proc (map car top-bindings))
+	(for-each (lambda (lvar-lambda-bind lvar-label-bind)
+		    (transform (cadr lvar-lambda-bind) (cadr lvar-label-bind)))
+		  (cadr letrec-expr) top-bindings)
+	(transform (caddr letrec-expr))))
+    (define (transform expr . label)
+      (cond
+       ((lambda? expr)
+	(let ((label (or (and (not (null? label)) (car lable)) ; labelが指定されていなかったらlabelを生成
+			 (unique-label)))
+	      (free-vars (filter (lambda (v)
+				   (not (member v top-procs)))
+				 (get-free-vars expr))))
+	  (set! labels
+		(cons (list label (make-code (cadr expr)
+					     free-vars
+					     (transform (caddr expr))))
+		      labels))
+	  (make-closure label free-vars)))
+       ((any-let? expr)
+	(list (car expr)
+	      (map (lambda (binding)
+		     (list (car binding) (transform (cadr binding)))))
+	      (transform (cddr expr))))
+       ((list? expr)
+	(map transform expr))
+       (else
+	expr)))
+    (let* ((body (if (letrec? expr)
+		     (transform-letrec expr)
+		     (transform expr))))
+      (list top-env (list 'labels labels body)))))
+
+;;; let系形式のどれかか、どうかを返します。
+(define (any-let? expr)
+  (and (pair? expr)
+       (member (car expr) '(let let* letrec))))
+
+
+(define (make-code formals free-vars body)
+  (list 'code formals free-vars body))
+
+;;; 式の中から自由変数を取得します。
+(define (get-free-vars expr)
+  (cond
+   ((and (variable? expr) (not (special? expr)))
+    (list expr))
+   ((lambda? expr)
+    (filter (lambda (v)
+	      (not (member v (cadr expr))))
+	    (get-free-vars (caddr expr))))
+   ((let? expr)
+    (append (append-map get-free-vars (map cadr (let-bindings expr)))
+	    (filter (lambda (v)
+		      (not (member v (map car (let-bindings expr)))))
+		    (get-free-vars (let-body expr)))))
+   ((let*? expr)
+    (if (null? (let-bindings expr)
+	       (get-free-vars (let-body expr))
+	       (append (get-free-vars (cadr (car (let-bindings expr))))
+		       (filter (lambda (v)
+				 (not (eq? v (car (car (let-bindings expr))))))
+			       (get-free-vars (list 'let* (cdr (let-bindings expr))
+						    (let-body expr))))))))
+   ((list? expr)
+    (append-map get-free-vars expr))
+   (else '())))
+
+;;; 特殊形式、プリミティブのシンボルかどうかを判定します。
+(define (special? symbol)
+  (or (member symbol '(if begin let let* letrec lambda closure))
+      (primitive? symbol))
 ```
 
