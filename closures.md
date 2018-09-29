@@ -1,4 +1,4 @@
-# クロージャ
+s# クロージャ
 
 ## lambda特殊形式から、code特殊形式へ
 
@@ -135,7 +135,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 		       (count 1))
 	      (unless (null? free-vars)	; 自由変数があれば、評価してヒープに保存
 		      (emit-variable-ref si env (car free-vars))
-		      (emit "	sw a0, ~s(t0)") (* count wordsize)
+		      (emit "	sw a0, ~s(t0)" (* count wordsize))
 		      (loop (cdr free-vars) (+ count 1))))
 	    (emit "	mv a0, t0"))	; クロージャ・オブジェクトの開始アドレスを戻す
     (emit "	ori a0, a0, ~s" closuretag)))
@@ -187,7 +187,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
       (when (not target-proc)
 	    (emit-expr si env (car expr))
 	    (emit "	mv a1, a0"))
-      (move-arguments si (- si) (cdr expr))
+      (move-arguments si (- (+ si wordsize)) (cdr expr))
       (when (not target-proc)
 	    (emit "	mv a0, a1")
 	    (emit-heap-load (- closuretag)))
@@ -196,6 +196,26 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 	(emit-jmp-tail))
        (else
 	(emit-jmp-tail target-proc)))))))
+
+(define (proc expr env)
+  (and (variable? expr)
+       (let ((val (lookup expr env)))
+	 (and (symbol? val) val))))
+
+(define (emit-call . labels)
+  (cond
+   ((null? labels)
+    (emit "	jalr a0"))
+   (else
+    (emit "	call ~a" (car labels)))))
+
+(define (emit-jmp-tail . labels)
+  (emit "	addi sp, sp, ~s" wordsize)
+  (cond
+   ((null? labels)
+    (emit "	jr a0"))
+   (else
+    (emit "	j ~a" (car labels)))))
 ```
 
 ## code形式の手続き
@@ -261,7 +281,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
   (tagged-form? 'free var))
 
 ;;;
-(define (emit-variable-ref env var)
+(define (emit-variable-ref si env var)
   (cond
    ((lookup var env)
     (let ((v (lookup var env)))
@@ -275,6 +295,25 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
        (else (error "emit-variable-ref. "
 		    (format #t "looked up unknown value ~s for var ~s" v var))))))
    (else (error "emit-variable-ref. " (format "undefined variable ~s" var)))))
+```
+
+closure特殊形式の追加や、 emit-variable-ref の修正に合わせて、 emit-any-expr も修正します。
+
+```scheme
+(define (emit-any-expr si env tail expr)
+  (cond
+   ((immediate? expr) (emit-immediate expr) (emit-ret-if tail)) ; 即値の場合は、si、envを必要としない。
+   ((variable? expr)  (emit-variable-ref si env expr) (emit-ret-if tail))
+   ((closure? expr)   (emit-closure si env expr) (emit-ret-if tail))
+   ((if? expr)        (emit-if si env tail expr))
+   ((and? expr)       (emit-and si env expr) (emit-ret-if tail))
+   ((or? expr)        (emit-or si env expr) (emit-ret-if tail))
+   ((let? expr)       (emit-let si env tail expr))
+   ((let*? expr)      (emit-let* si env tail expr))
+   ((begin? expr)    (emit-begin si env tail expr))
+   ((primcall? expr)  (emit-primcall si env expr) (emit-ret-if tail))
+   ((app? expr env)   (emit-app si env tail expr))
+   (else (error "imvalid expr: " expr))))
 ```
 
 ## lambda形式からcode形式への変換
@@ -294,11 +333,11 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 	(top-procs '()))
     (define (transform-letrec letrec-expr)
       (let ((top-bindings		; letの変数名とラベルを結び付ける
-	     (map (lambda (binging)
-		    (list (car bindings) (unique-label)))
+	     (map (lambda (binding)
+		    (list (car binding) (unique-label)))
 		  (cadr letrec-expr))))
 	(set! top-env (make-initial-env top-bindings))
-	(set! top-proc (map car top-bindings))
+	(set! top-procs (map car top-bindings))
 	(for-each (lambda (lvar-lambda-bind lvar-label-bind)
 		    (transform (cadr lvar-lambda-bind) (cadr lvar-label-bind)))
 		  (cadr letrec-expr) top-bindings)
@@ -306,7 +345,7 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
     (define (transform expr . label)
       (cond
        ((lambda? expr)
-	(let ((label (or (and (not (null? label)) (car lable)) ; labelが指定されていなかったらlabelを生成
+	(let ((label (or (and (not (null? label)) (car label)) ; labelが指定されていなかったらlabelを生成
 			 (unique-label)))
 	      (free-vars (filter (lambda (v)
 				   (not (member v top-procs)))
@@ -320,8 +359,9 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
        ((any-let? expr)
 	(list (car expr)
 	      (map (lambda (binding)
-		     (list (car binding) (transform (cadr binding)))))
-	      (transform (cddr expr))))
+                     (list (car binding) (transform (cadr binding))))
+                   (let-bindings expr))
+	      (transform (let-body expr))))
        ((list? expr)
 	(map transform expr))
        (else
@@ -355,13 +395,13 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 		      (not (member v (map car (let-bindings expr)))))
 		    (get-free-vars (let-body expr)))))
    ((let*? expr)
-    (if (null? (let-bindings expr)
-	       (get-free-vars (let-body expr))
-	       (append (get-free-vars (cadr (car (let-bindings expr))))
-		       (filter (lambda (v)
-				 (not (eq? v (car (car (let-bindings expr))))))
-			       (get-free-vars (list 'let* (cdr (let-bindings expr))
-						    (let-body expr))))))))
+    (if (null? (let-bindings expr))
+	(get-free-vars (let-body expr))
+	(append (get-free-vars (cadr (car (let-bindings expr))))
+		(filter (lambda (v)
+			  (not (eq? v (car (car (let-bindings expr))))))
+			(get-free-vars (list 'let* (cdr (let-bindings expr))
+					     (let-body expr)))))))
    ((list? expr)
     (append-map get-free-vars expr))
    (else '())))
@@ -369,7 +409,11 @@ code特殊形式では、以下のようにスタックに加えて、ヒープ�
 ;;; 特殊形式、プリミティブのシンボルかどうかを判定します。
 (define (special? symbol)
   (or (member symbol '(if begin let let* letrec lambda closure))
-      (primitive? symbol))
+      (primitive? symbol)))
+
+;;; lamda特殊形式かどうかを返します。
+(define (lambda? expr)
+  (tagged-form? 'lambda expr))
 ```
 
 ## code特殊形式を使用する
