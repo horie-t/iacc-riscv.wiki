@@ -209,3 +209,7 @@ spike pk scheme_entry_scheme_ver
 しかも、かなり難しい。
 
 第8ステップ: [[クロージャ|closures]]について
+
+## 3.13 文法の拡張(Extending the Syntax)
+
+第13ステップ: [[文法の拡張|extending-the-syntax]]について
