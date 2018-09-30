@@ -210,6 +210,8 @@ spike pk scheme_entry_scheme_ver
 
 第8ステップ: [[クロージャ|closures]]について
 
-## 3.13 文法の拡張(Extending the Syntax)
+## 3.12, 3.13 代入(Assignment)、文法の拡張(Extending the Syntax)
 
-第13ステップ: [[文法の拡張|extending-the-syntax]]について
+代入を処理するために、α変換とかが必要になるので、12、13ステップは同時にやってしまいます。
+
+第12, 13ステップ: [[代入、文法の拡張|assignment-and-extending-the-syntax]]について
