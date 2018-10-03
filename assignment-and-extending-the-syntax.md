@@ -276,3 +276,63 @@ set!の対象になる自由変数はxを (x . #f) のようにペアに変え�
     (mark expr)
     (transform expr)))
 ```
+
+## その他の修正
+
+前述の変換処理に伴って必要な既存処理の修正をします。
+
+クロージャの変換処理では、top-envとtop-procsが不要になります。
+
+```scheme
+(define (closure-convertion expr)
+  (let ((labels '()))
+    (define (transform expr . label)
+      (cond
+       ((lambda? expr)
+	(let ((label (or (and (not (null? label)) (car label)) ; labelが指定されていなかったらlabelを生成
+			 (unique-label)))
+	      (free-vars (get-free-vars expr)))
+	  (set! labels
+		(cons (bind label (make-code (cadr expr)
+					     free-vars
+					     (transform (caddr expr))))
+		      labels))
+	  (make-closure label free-vars)))
+       ((any-let? expr)
+	(list (car expr)
+	      (map (lambda (binding)
+		     (list (car binding) (transform (cadr binding))))
+		   (let-bindings expr))
+	      (transform (let-body expr))))
+       ((list? expr)
+	(map transform expr))
+       (else
+	expr)))
+    (let* ((body (if (letrec? expr)
+		     (transform-letrec expr)
+		     (transform expr))))
+      (make-let 'labels labels body))))
+```
+
+```scheme
+(define (emit-program program)
+  (emit-function-header "scheme_entry")
+  (emit "	addi sp, sp, ~s" (- (* wordsize 3)))
+  (emit "	sw ra, 0(sp)")
+  (emit "	sw s0, ~s(sp)" wordsize)
+  (emit "	sw a1, ~s(sp)" (* wordsize 2))
+  (emit "	mv s0, a0")		; heapの空きアドレスは、s0レジスタに保存する。
+  (emit "	call L_scheme_entry")
+  (emit "	lw ra, 0(sp)")
+  (emit "	lw s0, ~s(sp)" wordsize)
+  (emit "	lw a1, ~s(sp)" (* wordsize 2))
+  (emit "	addi sp, sp, ~s" (* wordsize 3))
+  (emit "	ret")
+  (emit-labels (all-conversions program)))
+
+;;; コンパイル前の変換処理
+(define (all-conversions expr)
+  (closure-convertion (assignment-conversion (alpha-conversion (macro-expand expr)))))
+
+
+```
