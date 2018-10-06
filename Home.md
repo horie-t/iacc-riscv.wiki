@@ -218,4 +218,4 @@ spike pk scheme_entry_scheme_ver
 
 ## 3.11 複合定数(Complex Constants)
 
-第11ステップ: [[複合定数|Complex Constants]]について
+第11ステップ: [[複合定数|complex-constants]]について
