@@ -28,11 +28,11 @@ let*やletrecはletに、condやandはifの入れ子にという様に、多く�
        (map (lambda (binding)
 	      (bind (lhs binding) (transform (rhs binding) bound-vars)))
 	    (let-bindings expr))
-       (transform (let-body)
+       (transform (let-body expr)
 		  (append (map lhs (let-bindings expr)) bound-vars))))
      ((let*? expr)
       (transform
-       (if (null? let-bindings)
+       (if (null? (let-bindings expr))
 	   (let-body expr)
 	   (make-let
 	    'let
@@ -53,7 +53,8 @@ let*やletrecはletに、condやandはifの入れ子にという様に、多く�
 	 (append
 	  (map (lambda (binding)
 		 (make-set! (lhs binding) (rhs binding)))
-	       (let-body-seq expr)))))
+               (let-bindings expr))
+          (let-body-seq expr))))
        bound-vars))
      ((tagged-form? 'and expr)
       (cond
@@ -75,11 +76,11 @@ let*やletrecはletに、condやandはifの入れ子にという様に、多く�
 	(transform (cadr expr) bound-vars))
        (else
 	(transform
-	 (list 'let (('one (cadr expr))
-		     ('thunk ('lambda () (cons 'or (cddr expr)))))
-	       ('if 'one
-		    'one
-		    ('thunk)))
+         `(let ((one ,(cadr expr))
+               (thunk (lambda () (or ,@(cddr expr)))))
+              (if one
+                  one
+                  (thunk)))
 	 bound-vars))))
      ((tagged-form? 'when expr)
       (transform
@@ -117,7 +118,46 @@ let*やletrecはletに、condやandはifの入れ子にという様に、多く�
 	   expr))
      (else
       expr)))
-  transform expr '())
+  (transform expr '()))
+
+;;; binding部分を生成します。
+(define (bind lhs rhs)
+  (list lhs rhs))
+
+;;; bindingの束縛されるシンボル(left hand side)を返します
+(define (lhs expr)
+  (car expr))
+
+;;; bindingの値(right hand side)を返します
+(define (rhs expr)
+  (cadr expr))
+
+;;; letの形式の詳細を返します。
+(define (let-kind expr)
+  (car expr))
+
+(define make-let list)
+
+(define (let-body-seq expr)
+  (cddr expr))
+
+;;; set!特殊形式かどうかを返します
+(define (set? expr)
+  (tagged-form? 'set! expr))
+
+;;; set!特殊形式を生成します。
+;; lhs (left hand side)
+;; rhs (right hand side)
+(define (make-set! lhs rhs)
+  (list 'set! lhs rhs))
+
+;;; set!特殊形式の代入されるシンボルを返します
+(define (set-lhs expr)
+  (cadr expr))
+
+;;; set!特殊形式の代入する式を返します。
+(define (set-rhs expr)
+  (caddr expr))
 ```
 
 ## set!での代入
@@ -175,9 +215,9 @@ set!で値を代入する場合手続き呼び出しの引数の場合は、単�
 		      env)))
 	(make-lambda			; ユニークな名前を使って、lambda式を作り直す
 	 (map (lambda (v)
-		(loopup v new-env))
+		(lookup v new-env))
 	      (lambda-formals expr))
-	 (transform (lambda-body expr new-env)))))
+	 (transform (lambda-body expr) new-env))))
      ((let? expr)			; letのbindされる変数名をユニークにする
       (let* ((lvars (map lhs (let-bindings expr)))
 	     (new-env (bulk-extend-env
@@ -188,7 +228,8 @@ set!で値を代入する場合手続き呼び出しの引数の場合は、単�
 	 'let
 	 (map (lambda (binding)
 		(bind (lookup (lhs binding) new-env)
-		      (transform (rhs binding) env))))
+		      (transform (rhs binding) env)))
+              (let-bindings expr))
 	 (transform (let-body expr) new-env))))
      ((and (list? expr) (not (null? expr)) (special? (car expr)))
       (cons (car expr) (map (lambda (e)
@@ -213,11 +254,10 @@ set!で値を代入する場合手続き呼び出しの引数の場合は、単�
 	  (let* ((count (cdr entry))
 		 (new-name (string->symbol (format "~s_~s" name count))))
 	    (set-cdr! entry (+ count 1))
-	    new-name)))
+	    new-name))
 	 (else
 	  (set! counts (cons (cons name 1) counts))
-	  name)))))
-
+	  name))))))
 ```
 
 ## set!の導入
@@ -275,6 +315,20 @@ set!の対象になる自由変数はxを (x . #f) のようにペアに変え�
 	expr)))
     (mark expr)
     (transform expr)))
+
+;;; lambda特殊形式の引数部分を返します。
+(define (lambda-formals expr)
+  (cadr expr))
+
+;;; lambda特殊形式の本体部分を返します。
+(define (lambda-body expr)
+  (make-body (cddr expr)))
+
+;;; lambda特殊形式を生成します。
+;; formals 引数リスト
+;; body 本体
+(define (make-lambda formals body)
+  (list 'lambda formals body))
 ```
 
 ## その他の修正
@@ -312,6 +366,42 @@ set!の対象になる自由変数はxを (x . #f) のようにペアに変え�
 		     (transform-letrec expr)
 		     (transform expr))))
       (make-let 'labels labels body))))
+
+(define (special? symbol)
+  (or (member symbol '(if begin let lambda closure set!))
+      (primitive? symbol)))
+
+(define (make-begin lst)
+  (if (null? (cdr lst))
+      (car lst)
+      (cons 'begin lst)))
+
+(define (make-body lst)
+  (make-begin lst))
+
+(define (get-free-vars expr)
+  (cond
+   ((variable? expr)
+    (list expr))
+   ((lambda? expr)
+    (filter (lambda (v)
+              (not (member v (cadr expr))))
+            (get-free-vars (caddr expr))))
+   ((let? expr)
+    (append (append-map get-free-vars (map cadr (let-bindings expr)))
+            (filter (lambda (v)
+                      (not (member v (map car (let-bindings expr)))))
+                    (get-free-vars (let-body expr)))))
+   ((list? expr)
+    (append-map get-free-vars (if (and (not (null? expr))
+                                       (special? (car expr)))
+                                  (cdr expr)
+                                  expr)))
+   (else '())))
+
+(define (app? expr env)
+  (and (list? expr) (not (null? expr)) (lookup (car expr) env)))
+  (and (list? expr) (not (null? expr))))
 ```
 
 ```scheme
@@ -333,6 +423,5 @@ set!の対象になる自由変数はxを (x . #f) のようにペアに変え�
 ;;; コンパイル前の変換処理
 (define (all-conversions expr)
   (closure-convertion (assignment-conversion (alpha-conversion (macro-expand expr)))))
-
 
 ```
