@@ -1,0 +1,1 @@
+# 可変長引数の手続き(Variable-arity Procedures)
