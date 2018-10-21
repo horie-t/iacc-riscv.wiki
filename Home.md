@@ -223,3 +223,7 @@ spike pk scheme_entry_scheme_ver
 ## 3.17 可変長引数の手続き(Variable-arity Procedures)
 
 第17ステップ: [[可変長引数の手続き|variable-arity-procedures]]について
+
+## 3.14 シンボル、ライブラリ、分割コンパイル(Symbols, Libraries, and Separate Compilation)
+
+第14ステップ: [[シンボル、ライブラリ、分割コンパイル|symbols-libraries-and-separate-compilation]]について
