@@ -1,5 +1,7 @@
 # シンボル、ライブラリ、分割コンパイル(Symbols, Libraries, and Separate Compilation)
 
+## ライブラリ、分割コンパイル
+
 現在の実装では、基本演算のコンパイルは直接アセンブリの命令を出力していました。この方法は、pair?のような単純な基本演算にはあっていましたが、lengthやmapのような複雑な基本演算をコンパイルしようとすると、大変な手間になります。
 
 現在は、vectorやlengthのように、ユーザーのコードをletrecで包むライブラリを作る方法を取っています。この方法だとユーザーのコードとライブラリのコードが混ざってしまって、コンパイル結果の確認がしにくくなります。
@@ -249,5 +251,10 @@ primitive-refが追加されたコードは、以下のようにコンパイル�
 ;; 中略  
   (emit "	ret")
   (emit-labels (all-conversions program) emit-scheme-entry))
+```
 
+アセンブリ言語のファイルが増えたので、Makeファイルを修正します。
+```
+$(TARGET): stst.s lib.s runtime.c
+	$(CC) -Wno-int-to-pointer-cast -T link.ld -o $@ $^
 ```
