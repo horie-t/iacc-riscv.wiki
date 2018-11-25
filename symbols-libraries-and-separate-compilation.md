@@ -63,6 +63,17 @@ define-lib-primitiveは、define-primitiveと、類似した形で定義され�
 
 ;;; ライブラリをロード
 (load "lib.scm")
+
+;;; ライブラリのプリミティブかどうかを判定します。
+;; @param x 判定対象。
+(define (lib-primitive? x)
+  (and (symbol? x) (getprop x '*is-lib-prim*)))
+
+;;; ライブラリのプリミティブのコード部分を返します。
+;; @param x プリミティブ
+(define (lib-primitive-code x)
+  (or (getprop x '*lib-code*)
+      (error "lib-primitive-code:" (format #t "primitive ~s has no lib code; ~s" x))))
 ```
 
 ライブラリのプリミティブを呼び出ししているコードについては、コンパイル前の変換処理で、その旨の注釈のコードを追加するようにします。(この注釈を見て、emitの処理を変化させます)
@@ -210,4 +221,33 @@ primitive-refが追加されたコードは、以下のようにコンパイル�
 	 (env (make-initial-env '())))
     (for-each (emit-code env #f) codes labels)
     (k (labels-body labels-expr) env)))
+```
+
+他に影響を受ける処理を修正します。
+
+```scheme
+(define (special? symbol)
+  (or (member symbol '(if begin let lambda closure set! quote))
+      (primitive? symbol)
+      (lib-primitive? symbol)))
+
+(define (get-free-vars expr)
+  (cond
+;; 中略
+   ((let? expr)
+    (append (append-map get-free-vars (map cadr (let-bindings expr)))
+	    (filter (lambda (v)
+		      (not (member v (map car (let-bindings expr)))))
+		    (get-free-vars (let-body expr)))))
+   ((tagged-form? 'primitive-ref expr) '())
+   ((list? expr)
+;; 中略
+   (else '())))
+
+(define (emit-program program)
+  (emit-function-header "scheme_entry")
+;; 中略  
+  (emit "	ret")
+  (emit-labels (all-conversions program) emit-scheme-entry))
+
 ```
