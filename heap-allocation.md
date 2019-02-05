@@ -22,7 +22,7 @@
          +-----------+               |          |  
          |    引数    |               |          | 
          +-----------+               +----------+  
-       	 										   
+
            スタック領域                   ヒープ領域
 ```												   
 												   
@@ -109,7 +109,7 @@
 ;; offset a0+offset のアドレスに値をコピーします。
 (define (emit-stack-to-heap si offset)
   (emit "	lw t0, ~s(sp)" si)
-  (emit "	sw t0, ~s(s0)" offset))
+  (emit "	sw t0, ~s(a0)" offset))
 
 ;;; ヒープの値をa0に読み込みます。
 ;; offset a0+offset のアドレスの値を読み込みます
