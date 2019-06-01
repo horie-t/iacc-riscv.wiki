@@ -75,7 +75,7 @@ Schemeでは、可変長引数の手続きは以下のように定義され、�
     (emit-arguments si (cdr expr))
     (emit-expr (- si (* wordsize (length (cdr expr)))) env (car expr))
     (emit "	mv a1, a0")
-    (emit-jmp-tail))))
+    (emit-jmp-tail)
     (emit "	mv t0, a0")
     (emit "	li a0, ~s" (length (cdr expr)))
     (emit "	lw ra, 0(sp)")
